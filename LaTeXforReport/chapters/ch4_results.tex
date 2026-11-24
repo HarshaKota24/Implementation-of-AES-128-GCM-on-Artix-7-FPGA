@@ -1,0 +1,70 @@
+\chapter{Results}
+
+\section{Functional Verification}
+The supplied testbenches exercise AES known-answer encryption and round-key
+generation, GCM with empty and non-empty input, partial final blocks,
+decryption with a valid tag, rejection of a modified tag, finite-field
+multiplier comparison, and UART packet handling. The testbench sources
+contain pass/fail checks for these cases. The report records the coverage
+areas rather than treating each sub-check as a separately audited test run.
+
+\begin{table}[H]
+\centering
+\caption{Functional verification coverage in the supplied testbenches.}
+\label{tab:verification}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.25\textwidth}X}
+\toprule
+\textbf{Test area} & \textbf{Coverage} \\
+\midrule
+AES-128 & Known-answer block encryption and round-key schedule \\
+GCM & Empty input, single-block input, multi-block AAD/data, and partial tail \\
+Authentication & Valid decryption tag and tampered-tag rejection \\
+GF multiplication & Comparison of serial and digit-serial multiplier results \\
+UART integration & End-to-end request parsing and response generation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{FPGA Implementation}
+Table~\ref{tab:resources} uses the placed utilization report for the UART
+system top and the routed timing summary for that same top. This keeps the
+reported figures associated with the host-connected design rather than the
+separate diagnostic top.
+
+\begin{table}[H]
+\centering
+\caption{Implementation results for \texttt{aes\_gcm\_uart\_top} on Artix-7.}
+\label{tab:resources}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Reported value} \\
+\midrule
+Clock period / frequency & 10 ns / 100 MHz \\
+Slice LUTs & 4,704 (7.42\%) \\
+Slice registers & 7,023 (5.54\%) \\
+Block RAM tiles & 0 \\
+DSP slices & 0 \\
+Routed worst negative slack & +1.806 ns \\
+Routed hold slack & +0.020 ns \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The timing summary reports zero failing setup endpoints and states that the
+specified timing constraints are met. The implementation report is for a
+100 MHz constraint; the timing result should not be presented as a measured
+maximum operating frequency. A separate report for a diagnostic top has
+different resource and timing figures and is not mixed into this table.
+
+The project handoff also records a board demonstration using the Nexys A7
+and the interactive host client, including comparison against a software
+AES-GCM implementation and rejection of a deliberately modified tag.
+
+\section{Interpretation}
+The simulation cases cover the key functional paths identified in the design:
+AES transformation, authenticated encryption and decryption, tag failure,
+partial-block processing, and serial integration. The routed system top
+fits within the available Artix-7 resources and meets its 100 MHz clock
+constraint in the provided implementation snapshot. These results establish
+the current implementation baseline; they do not claim that the architecture
+is area-, speed-, or power-optimized.

@@ -1,0 +1,181 @@
+\chapter{Methodology and Experimental Setup}
+
+\section{Top-Level Architecture}
+The host Python client sends framed bytes through a USB-UART connection. The
+FPGA receiver feeds a packet parser, which loads the request fields and
+streams associated-data and payload blocks to the AES-GCM engine. Results
+return through the parser and UART transmitter.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=8mm and 8mm]
+  \node[block,text width=24mm] (host) {Host PC\\Python client};
+  \node[block,text width=27mm,right=of host] (phy) {UART PHY\\RX and TX};
+  \node[proc,text width=27mm,right=of phy] (parser) {Packet parser\\and response control};
+  \node[proc,text width=26mm,right=of parser] (gcm) {AES-128-GCM\\engine};
+  \node[smallstate,text width=28mm,below left=of gcm] (aes) {AES core and key expansion};
+  \node[smallstate,text width=28mm,below right=of gcm] (ghash) {GHASH and GF multiplier};
+  \draw[<->,thick] (host) -- (phy);
+  \draw[flow] (phy) -- (parser);
+  \draw[flow] (parser) -- (gcm);
+  \draw[flow] (gcm.south west) -- (aes.north);
+  \draw[flow] (gcm.south east) -- (ghash.north);
+\end{tikzpicture}
+}
+\caption{System-level data path and main RTL blocks.}
+\label{fig:top}
+\end{figure}
+
+\section{AES-128 Datapath}
+The AES core reuses one round transformation across ten rounds. Key
+expansion derives and stores the round keys. The datapath applies the initial
+key, performs the nine full rounds, then performs a final round without
+MixColumns, as specified by FIPS 197 \cite{fips197}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[block,text width=48mm] (in) {128-bit input block};
+  \node[proc,text width=48mm,below=of in] (key0) {Initial AddRoundKey};
+  \node[proc,text width=48mm,below=of key0] (rounds) {Rounds 1--9: SubBytes, ShiftRows,\\MixColumns, AddRoundKey};
+  \node[proc,text width=48mm,below=of rounds] (last) {Round 10: SubBytes, ShiftRows,\\AddRoundKey};
+  \node[block,text width=48mm,below=of last] (out) {128-bit output block};
+  \draw[flow] (in) -- (key0);
+  \draw[flow] (key0) -- (rounds);
+  \draw[flow] (rounds) -- (last);
+  \draw[flow] (last) -- (out);
+\end{tikzpicture}
+\caption{AES-128 encryption operation used by the core.}
+\label{fig:aesflow}
+\end{figure}
+
+The AES controller uses a start signal, a busy flag, and a round counter;
+completion is asserted after the tenth round. Key expansion uses a similar
+round-counter loop to generate the eleven round keys. These are iterative
+control loops rather than separate enumerated state machines.
+
+\section{GCM Data and Authentication Flow}
+For a 96-bit IV, the core forms $J_0=IV\parallel 0^{31}\parallel 1$ and
+computes the hash key $H=E_K(0^{128})$. Payload transformation uses
+successive counter blocks. Encryption hashes ciphertext; decryption also
+hashes the input ciphertext. AAD and the encoded bit lengths are included in
+the GHASH sequence. The resulting hash is combined with $E_K(J_0)$ to form
+the tag \cite{nist_gcm}.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=6mm and 14mm]
+  \node[block,text width=43mm] (keyiv) {Key and 96-bit IV};
+  \node[proc,text width=46mm,below=of keyiv] (derive) {Derive hash key $H$ and initial counter $J_0$};
+  \node[proc,text width=46mm,below=of derive] (aad) {Pad and accumulate associated-data blocks};
+  \node[proc,text width=46mm,below=of aad] (ctr) {Transform payload with AES counter blocks; hash ciphertext};
+  \node[proc,text width=46mm,below=of ctr] (tag) {Hash length block and form authentication tag};
+  \node[decision,below=of tag] (check) {Decrypt?};
+  \node[block,text width=36mm,below left=of check] (encrypt) {Return ciphertext and tag};
+  \node[proc,text width=38mm,below right=of check] (compare) {Compare computed and received tags};
+  \node[decision,below=of compare] (valid) {Tag valid?};
+  \node[block,text width=32mm,below left=of valid] (reject) {Reject request};
+  \node[block,text width=36mm,below right=of valid] (plain) {Return plaintext};
+  \draw[flow] (keyiv) -- (derive);
+  \draw[flow] (derive) -- (aad);
+  \draw[flow] (aad) -- (ctr);
+  \draw[flow] (ctr) -- (tag);
+  \draw[flow] (tag) -- (check);
+  \draw[flow] (check) -- node[above left,font=\scriptsize]{no} (encrypt);
+  \draw[flow] (check) -- node[above right,font=\scriptsize]{yes} (compare);
+  \draw[flow] (compare) -- (valid);
+  \draw[flow] (valid) -- node[above left,font=\scriptsize]{no} (reject);
+  \draw[flow] (valid) -- node[above right,font=\scriptsize]{yes} (plain);
+\end{tikzpicture}
+}
+\caption{GCM operation flow for encryption and decryption.}
+\label{fig:gcmflow}
+\end{figure}
+
+For decryption, the RTL compares the computed and received tags and reports
+the result with \texttt{tag\_ok}. Payload handling tracks the number of valid
+bytes in the final partial block so that hashing uses a padded block while
+the interface preserves the valid-byte count.
+
+\section{Control and Host Interface}
+The GCM controller coordinates key expansion, AES operations, AAD and data
+hashing, length processing, tag generation, and completion. The major state
+sequence from \texttt{aes\_gcm.v} is shown in Fig.~\ref{fig:gcmfsm}.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=8mm and 8mm]
+  \node[state,text width=31mm] (idle) {S\_IDLE};
+  \node[state,text width=31mm,right=of idle] (kexp) {S\_KEYEXP};
+  \node[state,text width=31mm,right=of kexp] (h) {S\_H / S\_H\_WAIT};
+  \node[state,text width=31mm,right=of h] (j0) {S\_J0 / S\_J0\_WAIT};
+  \node[state,text width=31mm,below=of j0] (aad) {S\_AAD / S\_AAD\_GH\\repeat until last AAD};
+  \node[state,text width=31mm,left=of aad] (data) {S\_DATA / AES / GH\\repeat until last data};
+  \node[state,text width=31mm,left=of data] (len) {S\_LEN / S\_LEN\_GH};
+  \node[state,text width=31mm,left=of len] (tag) {S\_TAG};
+  \node[state,text width=31mm,below=of tag] (done) {S\_DONE};
+  \draw[flow] (idle) -- (kexp);
+  \draw[flow] (kexp) -- (h);
+  \draw[flow] (h) -- (j0);
+  \draw[flow] (j0) -- (aad);
+  \draw[flow] (aad) -- (data);
+  \draw[flow] (data) -- (len);
+  \draw[flow] (len) -- (tag);
+  \draw[flow] (tag) -- (done);
+  \draw[flow] (done.west) -| ++(-8mm,0) |- (idle.west);
+\end{tikzpicture}
+}
+\caption{Major states of the AES-GCM controller. The AES and GHASH wait states are grouped with their corresponding operations.}
+\label{fig:gcmfsm}
+\end{figure}
+
+The UART parser recognizes the synchronization bytes, reads command and
+length fields, conditionally receives a tag for decryption, streams the
+request, waits for the core, and serializes the response. Handshake wait
+states are grouped with their associated response phase in
+Fig.~\ref{fig:uartfsm}.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=8mm and 8mm]
+  \node[smallstate] (sync) {P\_SYNC0, P\_SYNC1};
+  \node[smallstate,right=of sync] (hdr) {P\_CMD, P\_KEY, P\_IV};
+  \node[smallstate,right=of hdr] (lens) {P\_AAD\_LEN, P\_DATA\_LEN};
+  \node[decision,right=of lens] (dec) {Decrypt?};
+  \node[smallstate,below=of dec] (tagin) {P\_TAG\_IN};
+  \node[smallstate,left=of tagin] (start) {P\_START\_GCM};
+  \node[smallstate,left=of start] (recv) {P\_RECV\_AAD, P\_RECV\_DATA};
+  \node[smallstate,left=of recv] (wait) {P\_WAIT\_DONE};
+  \node[smallstate,left=of wait] (resp) {Response phases\\P\_RESP\_* states};
+  \draw[flow] (sync) -- (hdr);
+  \draw[flow] (hdr) -- (lens);
+  \draw[flow] (lens) -- (dec);
+  \draw[flow] (dec) -- node[right,font=\scriptsize]{yes} (tagin);
+  \draw[flow] (dec) -- node[below right,font=\scriptsize]{no} (start);
+  \draw[flow] (tagin) -- (start);
+  \draw[flow] (start) -- (recv);
+  \draw[flow] (recv) -- (wait);
+  \draw[flow] (wait) -- (resp);
+  \draw[flow] (resp.north) -- (sync.south);
+\end{tikzpicture}
+}
+\caption{UART packet-parser phases; decryption receives a tag before starting the core, while encryption skips that state. Handshake wait states are grouped for readability.}
+\label{fig:uartfsm}
+\end{figure}
+
+The parser uses a 0x55, 0xAA synchronization prefix and command values for
+encryption and decryption. The physical UART receiver and transmitter
+perform serial framing; their small bit-level state sequences are not
+expanded here.
+
+\section{Experimental Setup}
+The target is a Nexys A7-100T board with an Artix-7
+\texttt{xc7a100tcsg324-1} device and a 100 MHz clock. The implementation
+reports were generated with Vivado 2026.1. Functional checking is represented
+by the supplied Verilog testbenches for AES, GCM, finite-field multiplication,
+and UART integration. Published test vectors and the standards define the
+expected cryptographic outputs \cite{fips197,nist_gcm}.

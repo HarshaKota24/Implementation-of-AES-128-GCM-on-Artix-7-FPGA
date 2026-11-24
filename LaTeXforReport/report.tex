@@ -1,0 +1,66 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\headheight}{15pt}
+\setlist{nosep,leftmargin=*}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tikzset{
+  flow/.style={-{Stealth[length=2.2mm]},thick},
+  block/.style={rectangle,rounded corners,draw=blue!65!black,fill=blue!5,
+    thick,align=center,minimum height=8mm,text width=30mm,font=\small},
+  proc/.style={rectangle,rounded corners,draw=teal!60!black,fill=teal!5,
+    thick,align=center,minimum height=8mm,text width=33mm,font=\small},
+  decision/.style={diamond,aspect=2,draw=orange!75!black,fill=orange!8,
+    thick,align=center,inner sep=1pt,font=\small},
+  state/.style={rectangle,rounded corners,draw=purple!60!black,fill=purple!5,
+    thick,align=center,minimum height=7mm,text width=24mm,font=\scriptsize},
+  smallstate/.style={rectangle,rounded corners,draw=gray!65,fill=gray!7,
+    thick,align=center,minimum height=7mm,text width=26mm,font=\scriptsize}
+}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\pagenumbering{roman}
+\input{frontmatter/cover}
+\input{frontmatter/acknowledgement}
+\input{frontmatter/declaration}
+\input{frontmatter/abstract}
+\tableofcontents
+\listoffigures
+\listoftables
+
+\clearpage
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_literature}
+\input{chapters/ch3_methodology}
+\input{chapters/ch4_results}
+\input{chapters/ch5_conclusion}
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+\end{document}

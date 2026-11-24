@@ -1,0 +1,33 @@
+\chapter{Literature Survey}
+
+\section{AES-128}
+The Advanced Encryption Standard is a symmetric block cipher operating on
+128-bit blocks. AES-128 applies an initial key addition followed by ten
+rounds of byte substitution, row shifting, column mixing (except in the
+final round), and round-key addition. The key schedule derives eleven
+128-bit round keys from the original key \cite{fips197}. The project follows
+this standard transformation sequence.
+
+\section{Galois/Counter Mode}
+GCM is an authenticated-encryption mode combining GCTR with GHASH. GCTR uses
+AES-generated counter blocks to transform payload data, while GHASH
+accumulates blocks of associated data and ciphertext in
+$\mathrm{GF}(2^{128})$. The final tag combines the hash result with an AES
+mask derived from the initial counter block \cite{nist_gcm}. The specification
+also defines the bit ordering, padding, length block, and tag verification
+rules needed for interoperable implementations.
+
+\section{FPGA Implementations}
+Prior FPGA studies explore different balances between latency, throughput,
+and resource use. Pipelined AES designs target high data rates, while GCM
+implementations also consider the cost of finite-field multiplication
+\cite{hodjat2004,bulens2008,koteshwara_gcm}. These works provide context for
+hardware design choices; their reported device metrics are not directly
+compared with this project because device families and evaluation setups
+differ.
+
+\section{Project Position}
+This project brings the AES and GCM operations together with a packet parser,
+UART physical layer, and host-side client. The contribution described here
+is the implementation and functional verification of that integrated
+system. Reducing latency, area, or power is left for future study.
