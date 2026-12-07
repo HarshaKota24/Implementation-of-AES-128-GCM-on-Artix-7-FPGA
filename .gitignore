@@ -1,5 +1,6 @@
-# === Vivado / Xilinx generated project & build outputs ===
-Code/vivado_proj/
+# === Vivado / Xilinx generated build outputs (keep aes_gcm.xpr tracked) ===
+Code/vivado_proj/*
+!Code/vivado_proj/aes_gcm.xpr
 Code/xsim.dir/
 xsim.dir/
 .Xil/

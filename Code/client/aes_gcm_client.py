@@ -263,6 +263,31 @@ def run_benchmark(fpga: AESGCM_FPGA, iterations: int = 20):
     print("=" * 62)
 
 
+def run_interactive(fpga: AESGCM_FPGA):
+    """Quick interactive prompt encrypting & verifying user text with random Key/IV."""
+    print("\n" + "=" * 60)
+    print("Interactive AES-128-GCM Console (Type 'exit' to quit)")
+    print("=" * 60)
+    while True:
+        try:
+            line = input("\n[AES-GCM] Enter plaintext string (or 'exit'): ").strip()
+            if not line or line.lower() == "exit":
+                break
+            aad_str = input("[AES-GCM] Enter AAD header (leave empty for none): ").strip()
+            k = os.urandom(16)
+            iv = os.urandom(12)
+            ct, tag = fpga.encrypt(k, iv, aad_str.encode("utf-8"), line.encode("utf-8"))
+            print(f"  Key (Hex) : {k.hex()}")
+            print(f"  IV  (Hex) : {iv.hex()}")
+            print(f"  CT  (Hex) : {ct.hex()}")
+            print(f"  Tag (Hex) : {tag.hex()}")
+            rec_pt, tag_ok = fpga.decrypt(k, iv, aad_str.encode("utf-8"), ct, tag)
+            print(f"  Verify    : {'PASS (tag_ok=1)' if tag_ok else 'FAIL'} -> {rec_pt.decode('utf-8', errors='replace')}")
+        except KeyboardInterrupt:
+            print("\nExiting interactive mode...")
+            break
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -322,8 +347,7 @@ if __name__ == "__main__":
         if args.cmd == "bench":
             run_benchmark(client, iterations=args.iter)
         elif args.cmd == "interactive":
-            from auto_runner import interactive_session
-            interactive_session(client)
+            run_interactive(client)
         elif args.cmd == "encrypt":
             pt = bytes.fromhex(args.plaintext) if args.hex else args.plaintext.encode("utf-8")
             k = bytes.fromhex(args.key) if args.key else os.urandom(16)

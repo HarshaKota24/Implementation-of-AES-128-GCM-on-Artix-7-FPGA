@@ -66,12 +66,13 @@ flowchart LR
 │   │   ├── build_uart_bitstream.tcl # Synthesize, route, write bitstream & reports
 │   │   └── program_fpga.tcl      # Program Nexys A7 over JTAG
 │   ├── client/               # Python host verification & interactive tools
-│   │   ├── aes_gcm_client.py     # 10-test NIST validation, bench, encrypt/decrypt
-│   │   ├── interactive_crypto.py # Plain-text key & message interactive CLI
-│   │   └── auto_runner.py        # Automated program + test + bench + session
+│   │   ├── aes_gcm_client.py     # 10-test NIST validation, bench, encrypt/decrypt/interactive
+│   │   └── interactive_crypto.py # Plain-text key & message interactive CLI
+│   ├── vivado_proj/
+│   │   └── aes_gcm.xpr           # Pre-configured Vivado project (relative paths)
 │   ├── reports/              # Routed utilization & timing summary reports
 │   ├── pics/                 # Board setup photos & simulation screenshots
-│   └── run_demo.bat          # Windows launcher for auto_runner.py
+│   └── run_demo.bat          # Windows launcher for interactive_crypto.py
 │
 └── LaTeXforReport/
     ├── report.tex            # Master BTP report source
@@ -84,7 +85,7 @@ flowchart LR
     └── README.md             # LaTeX build notes
 ```
 
-> **Note:** Vivado generated project directories (`Code/vivado_proj/`) and bitstreams (`*.bit`) are excluded by `.gitignore`. Follow the Vivado GUI or TCL steps below to build from scratch.
+> **Note:** Vivado build caches/runs (`Code/vivado_proj/*.runs/`, `*.cache/`, `*.sim/`) and bitstreams (`*.bit`) are excluded by `.gitignore`, while `Code/vivado_proj/aes_gcm.xpr` is kept so you can open the project directly in Vivado GUI.
 
 ---
 
@@ -103,56 +104,59 @@ flowchart LR
 
 ---
 
-## Getting Started Using Vivado GUI (From Scratch)
+## Getting Started Using Vivado GUI
 
-Follow these steps to create the project, simulate, generate the bitstream, and program the FPGA completely from the Vivado GUI.
+After cloning the repository:
 
-### Step 1: Clone the Repository
 ```bash
 git clone https://github.com/HarshaKota24/Implementation-of-AES-128-GCM-on-Artix-7-FPGA.git
 cd Implementation-of-AES-128-GCM-on-Artix-7-FPGA
 ```
 
-### Step 2: Create a New Vivado Project
+You can either open the pre-configured `.xpr` project directly (**Method A**) or create the Vivado project completely from scratch (**Method B**), then follow the shared **Simulation**, **Synthesis / Bitstream**, and **FPGA Programming** steps below.
+
+### Method A: Open the Pre-Configured `.xpr` Project (Quickest)
+1. Launch **Vivado** and click **Open Project** under **Quick Start** (or **File → Open Project...**).
+2. Navigate to `Code/vivado_proj/` and open **`aes_gcm.xpr`**.
+3. Wait a few seconds for Vivado to scan the relative RTL, constraint (`nexys_a7_uart.xdc`), and testbench paths (`$PPRDIR/../...`).
+4. Verify in the **Sources** pane that **`aes_gcm_uart_top`** is the active Design top module, then jump straight to **Step 3: Run Behavioral Simulation** or **Step 4: Run Synthesis, Implementation & Bitstream Generation**.
+
+### Method B: Create a New Project From Scratch
 1. Launch **Vivado** and click **Create Project** under **Quick Start**.
 2. Click **Next**, enter a project name (for example `aes_gcm`) and location (for example `Code/vivado_proj`), and click **Next**.
 3. Select **RTL Project**, leave *Do not specify sources at this time* **unchecked**, and click **Next**.
 4. **Add Design Sources (`Code/rtl/`)**:
-   - Click **Add Files**, navigate to `Code/rtl/`, select all `.v` files (`aes_gcm_uart_top.v` and supporting modules), and click **OK**.
-   - Click **Next**.
+   - Click **Add Files**, navigate to `Code/rtl/`, select all `.v` files (`aes_gcm_uart_top.v` and supporting modules), and click **OK**, then **Next**.
 5. **Add Constraints (`Code/constr/`)**:
-   - Click **Add Files**, navigate to `Code/constr/`, select **`nexys_a7_uart.xdc`**, and click **OK**.
+   - Click **Add Files**, navigate to `Code/constr/`, select **`nexys_a7_uart.xdc`**, and click **OK**, then **Next**.
    - *(Do **not** add `nexys_a7.xdc` to the same active constraint set, as it defines ports for the standalone diagnostic top `aes_gcm_fpga_top`.)*
-   - Click **Next**.
 6. **Select Default Part**:
    - In the **Parts** tab, filter and select **`xc7a100tcsg324-1`** (Package `csg324`, Speed `-1`), then click **Next** and **Finish**.
-7. **Set the Top Module**:
-   - In the **Sources** window under **Design Sources**, confirm **`aes_gcm_uart_top`** has the top-module icon (three stacked green boxes). If not, right-click `aes_gcm_uart_top (aes_gcm_uart_top.v)` and select **Set as Top**.
+7. **Set the Top Module & Add Testbenches**:
+   - In the **Sources** window under **Design Sources**, verify **`aes_gcm_uart_top`** is set as Top (if not, right-click `aes_gcm_uart_top.v` → **Set as Top**).
+   - Right-click **Simulation Sources** → **Add Sources...** → **Add or create simulation sources** → **Next** → **Add Files** → select all 5 `.v` files in `Code/tb/` (`tb_aes128.v`, `tb_aes_gcm.v`, `tb_gf128_mul_comp.v`, `tb_seven_seg.v`, `tb_uart_accelerator.v`) → **Finish**.
 
-### Step 3: Add Testbenches & Run Behavioral Simulation
-1. In the **Sources** window, right-click **Simulation Sources** $\rightarrow$ **Add Sources...**
-2. Select **Add or create simulation sources** $\rightarrow$ **Next** $\rightarrow$ **Add Files**.
-3. Browse to `Code/tb/`, select all 5 `.v` testbenches (`tb_aes128.v`, `tb_aes_gcm.v`, `tb_gf128_mul_comp.v`, `tb_seven_seg.v`, `tb_uart_accelerator.v`), and click **Finish**.
-4. Choose which testbench to run:
-   - Expand **Simulation Sources $\rightarrow$ sim_1**, right-click any testbench (start with **`tb_aes_gcm`** or **`tb_uart_accelerator`**), and select **Set as Top**.
-5. In the left **Flow Navigator**, click **Run Simulation $\rightarrow$ Run Behavioral Simulation**.
-6. Once the simulator opens:
-   - If the simulation stops before completion, click **Run All** (`F3`) in the simulation toolbar (especially for `tb_uart_accelerator`, which takes ~7.6 ms of simulated UART traffic).
+### Step 3: Run Behavioral Simulation (GUI)
+1. In the **Sources** window, expand **Simulation Sources → sim_1**.
+2. Right-click the testbench you want to run (for example **`tb_uart_accelerator`**, **`tb_aes_gcm`**, or **`tb_seven_seg`**) and select **Set as Top**.
+3. In the left **Flow Navigator**, click **Run Simulation → Run Behavioral Simulation**.
+4. Once the simulator opens:
+   - Click **Run All** (`F3`) in the simulation toolbar if the simulation pauses early (for example `tb_uart_accelerator` takes ~7.6 ms of simulated UART traffic).
    - Check the **Tcl Console** tab at the bottom for `ALL PASS`.
-   - Click **File $\rightarrow$ Close Simulation** before switching to the next testbench.
+   - Click **File → Close Simulation** before switching to another testbench.
 
-### Step 4: Run Synthesis, Implementation & Bitstream Generation
+### Step 4: Run Synthesis, Implementation & Bitstream Generation (GUI)
 1. In the left **Flow Navigator**:
    - Click **Run Synthesis** (wait until complete).
    - Click **Run Implementation** (wait until complete; verify **0 timing errors / WNS > 0** in the **Timing** summary).
    - Click **Generate Bitstream** under *Program and Debug*.
-2. Once bitstream generation finishes, you can optionally review **Open Implemented Design $\rightarrow$ Report Utilization** and **Report Timing Summary**.
+2. Once bitstream generation finishes, you can optionally inspect **Open Implemented Design → Report Utilization** and **Report Timing Summary**.
 
-### Step 5: Program the Nexys A7 FPGA
-1. Connect the **Nexys A7-100T** via micro-USB and turn the power switch **ON**.
-2. In **Flow Navigator**, expand **Open Hardware Manager** $\rightarrow$ click **Open Target $\rightarrow$ Auto Connect**.
-3. Right-click **`xc7a100t_0`** in the **Hardware** pane (or click **Program device** in the green banner at the top).
-4. Ensure the bitstream path points to `aes_gcm_uart_top.bit` and click **Program**.
+### Step 5: Program the Nexys A7 FPGA (GUI)
+1. Connect the **Nexys A7-100T** via micro-USB (`J6`) and turn the power switch (`SW16`) **ON**.
+2. In **Flow Navigator**, expand **Open Hardware Manager** → click **Open Target → Auto Connect**.
+3. Right-click **`xc7a100t_0`** in the **Hardware** pane (or click **Program device** in the top banner).
+4. Ensure the bitstream file points to `Code/vivado_proj/aes_gcm.runs/impl_1/aes_gcm_uart_top.bit` and click **Program**.
 5. Immediately after programming completes, the onboard 8-digit 7-segment display shows **`AES-WAIT`**.
 
 ---
@@ -208,7 +212,7 @@ python Code/client/aes_gcm_client.py bench --iter 20
 python Code/client/aes_gcm_client.py encrypt "Hello FPGA!" --aad "header"
 python Code/client/aes_gcm_client.py decrypt <CT_HEX> --tag <TAG_HEX> --key <KEY_HEX> --iv <IV_HEX> --aad "header"
 ```
-On Windows, you can also double-click `Code/run_demo.bat` to auto-detect the board, optionally program the bitstream, run self-tests + benchmark, and open an interactive session.
+On Windows, you can also double-click `Code/run_demo.bat` to launch `interactive_crypto.py`.
 
 ---
 
