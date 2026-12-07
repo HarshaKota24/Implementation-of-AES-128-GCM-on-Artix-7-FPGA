@@ -5,29 +5,83 @@ The Advanced Encryption Standard is a symmetric block cipher operating on
 128-bit blocks. AES-128 applies an initial key addition followed by ten
 rounds of byte substitution, row shifting, column mixing (except in the
 final round), and round-key addition. The key schedule derives eleven
-128-bit round keys from the original key \cite{fips197}. The project follows
+128-bit round keys from the original key \cite{fips197}. We followed
 this standard transformation sequence.
+
+AES stores a 128-bit input as a four-by-four array of bytes called the
+state. The first AddRoundKey step XORs the state with the initial round key.
+In each of rounds 1--9, SubBytes replaces every byte through a nonlinear
+substitution table, ShiftRows cyclically offsets the state rows, MixColumns
+combines bytes within each column using arithmetic in $\mathrm{GF}(2^8)$,
+and AddRoundKey applies that round's subkey. Round 10 omits MixColumns. The
+key schedule expands the original 128-bit key to supply a distinct subkey
+for the initial step and each of the ten rounds. These operations and their
+data movement are illustrated in Fig.~\ref{fig:aes_ops} \cite{wikipedia_aes}.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/AES-SubBytes.png}
+  \caption{SubBytes: byte-wise nonlinear substitution.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/AES-ShiftRows.png}
+  \caption{ShiftRows: cyclic row offsets.}
+\end{subfigure}\\[0.8em]
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/AES-MixColumns.png}
+  \caption{MixColumns: linear mixing within each column.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/AES-AddRoundKey.png}
+  \caption{AddRoundKey: XOR with the round subkey.}
+\end{subfigure}
+\caption{AES state transformations used in a full round. The final AES-128 round omits MixColumns. The diagrams are based on the AES illustrations in the cited reference.}
+\label{fig:aes_ops}
+\end{figure}
 
 \section{Galois/Counter Mode}
 GCM is an authenticated-encryption mode combining GCTR with GHASH. GCTR uses
 AES-generated counter blocks to transform payload data, while GHASH
 accumulates blocks of associated data and ciphertext in
 $\mathrm{GF}(2^{128})$. The final tag combines the hash result with an AES
-mask derived from the initial counter block \cite{nist_gcm}. The specification
+mask derived from the initial counter block \cite{nist_gcm}. Our specification
 also defines the bit ordering, padding, length block, and tag verification
-rules needed for interoperable implementations.
+rules needed for implementations.
+
+For the 96-bit IV supported by this design, GCM sets
+$J_0=IV\parallel 0^{31}\parallel 1$ and derives the GHASH key as
+$H=E_K(0^{128})$. Payload blocks are XORed with AES-encrypted counter
+blocks; the low 32 counter bits advance between blocks. Separately, GHASH
+folds the associated data, ciphertext, and a final block containing their
+bit lengths into one field value. Its recurrence is
+$Y_i=(Y_{i-1}\oplus X_i)H$ in $\mathrm{GF}(2^{128})$, using the reduction
+polynomial $x^{128}+x^7+x^2+x+1$. The tag masks that field value with
+$E_K(J_0)$. This separation explains why associated data is authenticated
+without being encrypted and why encryption and authentication both
+contribute to the output. Figure~\ref{fig:gcm_spec} summarizes the data and
+authentication paths \cite{nist_gcm,wikipedia_gcm}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/GCM-Galois_Counter_Mode_with_IV.png}
+\caption{GCM counter-mode transformation and GHASH authentication paths. The illustration is based on the GCM diagram in the cited reference; the project uses the 96-bit-IV construction specified by NIST.}
+\label{fig:gcm_spec}
+\end{figure}
 
 \section{FPGA Implementations}
 Prior FPGA studies explore different balances between latency, throughput,
 and resource use. Pipelined AES designs target high data rates, while GCM
 implementations also consider the cost of finite-field multiplication
 \cite{hodjat2004,bulens2008,koteshwara_gcm}. These works provide context for
-hardware design choices; their reported device metrics are not directly
-compared with this project because device families and evaluation setups
+hardware design choices; we did not directly compare their reported device metrics with our project because device families and evaluation setups
 differ.
 
 \section{Project Position}
-This project brings the AES and GCM operations together with a packet parser,
-UART physical layer, and host-side client. The contribution described here
-is the implementation and functional verification of that integrated
-system. Reducing latency, area, or power is left for future study.
+We brought the AES and GCM operations together with a packet parser,
+UART physical layer, and host-side client. We implemented and performed the functional verification of this integrated 
+system.And verified the standard testcases on the Artix-7 board. Reducing latency, area, or power is left for a future study.

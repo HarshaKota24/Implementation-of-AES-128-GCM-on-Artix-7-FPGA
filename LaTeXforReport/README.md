@@ -3,7 +3,7 @@
 This directory contains the LaTeX source and generated PDF for the BTP report.
 The repository should keep this directory beside `Code/` at its root.
 
-GitHub repository: https://github.com/HarshaKota24/Implementation-of-AES-128-GCM-on-Artix-7-FPGA
+GitHub repository: https://github.com/HarshaKota24/Implementation-of-AES-128-GCM-on-Artix-7-FPGA.git
 
 ## Build
 

@@ -3,16 +3,14 @@
 
 This report describes the design and verification of an AES-128-GCM
 authenticated-encryption engine on an Artix-7 FPGA. The implementation is
-written in Verilog and combines an iterative AES-128 datapath, key expansion,
+written in Verilog and combines an iterative AES-128 Encryption and Decryption, key expansion,
 GHASH authentication, and a UART interface for host communication. The
-96-bit initialization-vector profile and 128-bit authentication tag follow
-the GCM specification in NIST SP 800-38D. Functional checks cover AES known
+96-bit initialization-vector and 128-bit authentication tag follow
+the GCM specification in NIST SP 800-38D. Behavioral simulation testbench includes AES known
 answers, GCM encryption and decryption, partial final blocks, tag rejection,
-and UART packet handling. The routed UART top-level report for the
-Nexys A7-100T target records 4,704 LUTs, 7,023 registers, no BRAM or DSP
-blocks, and +1.806 ns worst negative slack against a 10 ns clock. These
-results describe the current implementation; architectural optimization is
-identified as future work.
+and UART packet handling Simulations. The implementation report for the
+Nexys A7-100T target records 4,715 LUTs, 7,057 registers, no BRAM or DSP
+blocks, and +2.112 ns worst negative slack against a 10 ns clock.
 
-\noindent\textbf{Keywords:} AES-128, GCM, FPGA, Verilog, GHASH, authenticated
+\noindent\textbf{Keywords:} AES-128, GCM, FPGA, Verilog, GHASH, UART, authenticated
 encryption.

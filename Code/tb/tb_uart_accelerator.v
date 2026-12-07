@@ -8,6 +8,9 @@ module tb_uart_accelerator;
     wire led_active;
     wire led_tag_ok;
     wire led_error;
+    wire [7:0] an;
+    wire [6:0] seg;
+    wire       dp;
 
     // 100 MHz clock (10 ns period)
     initial clk = 1'b0;
@@ -47,7 +50,10 @@ module tb_uart_accelerator;
         .uart_tx_o  (uart_tx_o),
         .led_active  (led_active),
         .led_tag_ok  (led_tag_ok),
-        .led_error   (led_error)
+        .led_error   (led_error),
+        .an          (an),
+        .seg         (seg),
+        .dp          (dp)
     );
 
     task send_host_byte(input [7:0] b);

@@ -7,7 +7,10 @@ module aes_gcm_uart_top (
     output wire uart_tx_o,   // UART TX to PC (Pin D4)
     output reg  led_active,  // LED0 (Pin H17) - Flashes when processing
     output reg  led_tag_ok,  // LED1 (Pin K15) - Tag verified successfully
-    output reg  led_error    // LED2 (Pin J13) - Frame error / Auth failure
+    output reg  led_error,   // LED2 (Pin J13) - Frame error / Auth failure
+    output wire [7:0] an,    // 7-segment digit anodes (active-low)
+    output wire [6:0] seg,   // 7-segment cathodes CA-CG (active-low)
+    output wire       dp     // 7-segment decimal point (active-low)
 );
     wire rst_n = rstn;
 
@@ -135,6 +138,25 @@ module aes_gcm_uart_top (
     reg [127:0] tx_shift_blk;
     reg [4:0]   tx_byte_cnt;
 
+    // 7-Segment Display Controller Interface
+    localparam [2:0]
+        DISP_WAIT = 3'd0,
+        DISP_BUSY = 3'd1,
+        DISP_DONE = 3'd2,
+        DISP_PASS = 3'd3,
+        DISP_FAIL = 3'd4;
+
+    reg [2:0] display_state;
+
+    seven_segment_ctrl u_7seg (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .display_state (display_state),
+        .an            (an),
+        .seg           (seg),
+        .dp            (dp)
+    );
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state          <= P_SYNC0;
@@ -168,6 +190,7 @@ module aes_gcm_uart_top (
             led_active     <= 1'b0;
             led_tag_ok     <= 1'b0;
             led_error      <= 1'b0;
+            display_state  <= DISP_WAIT;
         end else begin
             gcm_start <= 1'b0;
             if (tx_ready && tx_valid)
@@ -189,9 +212,10 @@ module aes_gcm_uart_top (
                 P_SYNC1: begin
                     if (rx_valid) begin
                         if (rx_data == 8'hAA) begin
-                            led_active <= 1'b1;
-                            buf_wr_ptr <= 4'd0;
-                            state      <= P_CMD;
+                            led_active    <= 1'b1;
+                            display_state <= DISP_BUSY;
+                            buf_wr_ptr    <= 4'd0;
+                            state         <= P_CMD;
                         end else begin
                             state <= P_SYNC0;
                         end
@@ -347,6 +371,7 @@ module aes_gcm_uart_top (
                     if (gcm_done) begin
                         led_tag_ok     <= gcm_encrypt ? 1'b1 : gcm_tag_ok;
                         led_error      <= gcm_encrypt ? 1'b0 : !gcm_tag_ok;
+                        display_state  <= gcm_encrypt ? DISP_DONE : (gcm_tag_ok ? DISP_PASS : DISP_FAIL);
                         buf_rd_ptr     <= 4'd0;
                         resp_bytes_rem <= data_len;
                         state          <= P_RESP_HDR0;

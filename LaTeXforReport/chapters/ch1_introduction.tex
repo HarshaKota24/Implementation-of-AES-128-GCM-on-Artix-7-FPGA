@@ -5,7 +5,7 @@ The objective of this project is to implement and verify an AES-128-GCM
 accelerator in synthesizable Verilog on the Artix-7 device used by the
 Digilent Nexys A7-100T board. The system includes a cryptographic core and a
 UART path for sending requests from a host computer. The work focuses on
-functional integration and validation of the specified algorithm, rather
+functional integration and validation of the algorithm, rather
 than proposing an optimized AES-GCM architecture.
 
 \section{Motivation}
@@ -19,20 +19,21 @@ interface and data flow.
 
 \section{Problem Statement}
 The project addresses the implementation of a complete AES-128-GCM data path
-that accepts a key, a 96-bit IV, associated data, and payload blocks; returns
-the transformed payload and tag; and rejects decryption requests whose
+that accepts a key, a 96-bit IV, associated data, and payload blocks returns
+the transformed payload and tag and rejects decryption requests whose
 provided tag does not match. The system must handle empty inputs and
 non-block-aligned final data, and communicate through a host-facing UART
 packet protocol.
 
 \section{Source Repository}
-The source code and report materials are intended to be maintained in a
+The source code and report materials are avialable in a
 GitHub repository with \texttt{Code/} and \texttt{LaTeXforReport/} as
 top-level directories. The report source and implementation are available at
-\href{https://github.com/HarshaKota24/Implementation-of-AES-128-GCM-on-Artix-7-FPGA}{the project GitHub repository}.
+\hypersetup{colorlinks=true, urlcolor=blue}
+\href{https://github.com/HarshaKota24/Implementation-of-AES-128-GCM-on-Artix-7-FPGA.git}{the project GitHub repository}.
 
 \section{Report Organisation}
 Chapter 2 summarizes the standards and related FPGA implementations. Chapter
 3 describes the architecture, algorithms, control, and experimental setup.
 Chapter 4 presents functional and implementation results. Chapter 5
-summarizes the work and identifies future directions.
+summarizes the work and future directions.

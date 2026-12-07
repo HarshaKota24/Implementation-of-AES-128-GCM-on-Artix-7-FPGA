@@ -1,6 +1,10 @@
-# Vivado generated project and run data
+# === Vivado / Xilinx generated project & build outputs ===
 Code/vivado_proj/
+Code/xsim.dir/
+xsim.dir/
+.Xil/
 *.jou
+*.log
 *.str
 *.pb
 *.wdb
@@ -8,7 +12,7 @@ Code/vivado_proj/
 *.ltx
 *.backup*
 
-# LaTeX build artefacts (keep LaTeXforReport/report.pdf)
+# === LaTeX build intermediates (keep report.pdf tracked) ===
 *.aux
 *.bbl
 *.blg
@@ -20,10 +24,10 @@ Code/vivado_proj/
 *.fdb_latexmk
 *.synctex.gz
 
-# Python cache files
+# === Python ===
 __pycache__/
 *.pyc
 
-# OS files
+# === OS ===
 .DS_Store
 Thumbs.db

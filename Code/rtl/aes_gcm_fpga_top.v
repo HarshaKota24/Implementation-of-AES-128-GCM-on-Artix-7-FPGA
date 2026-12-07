@@ -6,7 +6,10 @@ module aes_gcm_fpga_top (
     input  wire start_btn,
     output reg  led_done,
     output reg  led_tag_ok,
-    output reg  led_match
+    output reg  led_match,
+    output wire [7:0] an,
+    output wire [6:0] seg,
+    output wire       dp
 );
     localparam [127:0] TC_KEY = 128'h0;
     localparam [95:0]  TC_IV  = 96'h0;
@@ -39,6 +42,25 @@ module aes_gcm_fpga_top (
     reg [127:0] out_cap;
     reg         start_btn_q;
     wire        start_pulse = start_btn & ~start_btn_q;
+
+    // 7-Segment Display Controller
+    localparam [2:0]
+        DISP_WAIT = 3'd0,
+        DISP_BUSY = 3'd1,
+        DISP_DONE = 3'd2,
+        DISP_PASS = 3'd3,
+        DISP_FAIL = 3'd4;
+
+    reg [2:0] display_state;
+
+    seven_segment_ctrl u_7seg (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .display_state (display_state),
+        .an            (an),
+        .seg           (seg),
+        .dp            (dp)
+    );
 
     aes_gcm u_gcm (
         .clk         (clk),
@@ -78,8 +100,9 @@ module aes_gcm_fpga_top (
             out_cap     <= 128'b0;
             led_done    <= 1'b0;
             led_tag_ok  <= 1'b0;
-            led_match   <= 1'b0;
-            start_btn_q <= 1'b0;
+            led_match     <= 1'b0;
+            start_btn_q   <= 1'b0;
+            display_state <= DISP_WAIT;
         end else begin
             start_btn_q <= start_btn;
             start       <= 1'b0;
@@ -90,10 +113,11 @@ module aes_gcm_fpga_top (
             case (st)
                 ST_WAIT: begin
                     if (!started || start_pulse) begin
-                        start    <= 1'b1;
-                        started  <= 1'b1;
-                        led_done <= 1'b0;
-                        st       <= ST_AAD;
+                        start         <= 1'b1;
+                        started       <= 1'b1;
+                        led_done      <= 1'b0;
+                        display_state <= DISP_BUSY;
+                        st            <= ST_AAD;
                     end
                 end
                 ST_AAD: begin
@@ -112,10 +136,11 @@ module aes_gcm_fpga_top (
                 end
                 ST_HOLD: begin
                     if (done) begin
-                        led_done   <= 1'b1;
-                        led_tag_ok <= tag_ok;
-                        led_match  <= (out_cap == TC_CT) && (tag_out == TC_TAG);
-                        st         <= ST_WAIT;
+                        led_done      <= 1'b1;
+                        led_tag_ok    <= tag_ok;
+                        led_match     <= (out_cap == TC_CT) && (tag_out == TC_TAG);
+                        display_state <= ((out_cap == TC_CT) && (tag_out == TC_TAG)) ? DISP_DONE : DISP_FAIL;
+                        st            <= ST_WAIT;
                     end
                 end
                 default: st <= ST_WAIT;

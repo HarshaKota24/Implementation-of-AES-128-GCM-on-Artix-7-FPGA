@@ -203,6 +203,7 @@ def interactive_encrypt(fpga: AESGCM_FPGA):
     print(f"Ciphertext (Hex): {ct_bytes.hex()}")
     print(f"Auth Tag (Hex)  : {tag_bytes.hex()}")
     print(f"Verification    : {'MATCH (100% Correct vs Python AES-GCM)' if match else 'MISMATCH'}")
+    print(f"Board Display   : 7-Segment shows 'AES-dOnE'  |  LED1 (Green) ON")
     print("=" * 55)
     print("Copy the Ciphertext & Auth Tag above to test decryption!\n")
 
@@ -252,10 +253,12 @@ def interactive_decrypt(fpga: AESGCM_FPGA):
             pt_text = "<binary / non-utf8 data>"
 
         print(f"Status          : AUTHENTICATION PASSED (tag_ok = 1)")
+        print(f"Board Display   : 7-Segment shows 'AES-PASS'  |  LED1 (Green) ON")
         print(f"Recovered Text  : {pt_text}")
         print(f"Recovered (Hex) : {pt_bytes.hex()}")
     else:
         print(f"Status          : AUTHENTICATION FAILED (tag_ok = 0)")
+        print(f"Board Display   : 7-Segment shows 'AES-FAIL'  |  LED2 (Red) ON")
         print("Warning: Tag did not match! Data, key, or tag was modified.")
     print("=" * 55 + "\n")
 

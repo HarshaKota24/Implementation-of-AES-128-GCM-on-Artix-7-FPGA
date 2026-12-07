@@ -1,18 +1,31 @@
 \chapter{Conclusion and Future Work}
 
 \section{Conclusion}
-This project implemented an AES-128-GCM engine in Verilog and connected it
+In this project, we implemented an AES-128-GCM engine in Verilog and connected it
 to a host through a UART packet interface. The design includes AES-128 key
 expansion and round processing, GCM counter processing, GHASH, tag generation
-and verification, partial-block byte tracking, and a packet parser. Supplied
-testbenches exercise the principal functional paths. The routed
-\texttt{aes\_gcm\_uart\_top} report records 4,704 LUTs, 7,023 registers, no
-BRAM or DSP blocks, and positive setup slack at the 100 MHz constraint.
+and verification, partial-block byte tracking, and a packet parser. The
+testbenches verified the principal functional paths. The usage on FPGA board is as following 4,715 LUTs, 7,057 registers, no
+BRAM or DSP blocks, and positive setup slack at the 100 MHz constraint (available here: routed
+\texttt{aes\_gcm\_uart\_top} in our github repository).
+
+The simulation results in Table~\ref{tab:simulation_suite} cover the main
+algorithm and integration boundaries: AES known-answer encryption and key
+expansion, empty and multi-block GCM inputs, partial-block handling,
+authenticated decryption, tag rejection, finite-field multiplication, and
+the host packet path. The matching board demonstration confirms that the
+integrated design can be exercised through the UART interface on the target
+FPGA. The reported cycle counts describe these testbench transactions; they
+are not a claim of maximum throughput or a comparison against an optimized
+architecture.
 
 \section{Future Work}
-Future work can evaluate alternative AES-GCM datapaths to reduce latency,
+Potential Future works that we wanted to explore include evaluating alternative AES-GCM datapaths to reduce latency,
 area, or power, and compare those variants using a consistent device,
-constraint set, and measurement method. Other extensions include broader
-parameter support, additional interoperability vectors, and integration
-with a higher-throughput host interface. These are proposed extensions and
-are not presented as completed optimization in this project.
+constraint set, and measurement method. Other extensions could include broader
+parameter support, additional vectors, and integration
+with a higher-throughput host interface. These are some of the optimizations that could complement this project.
+
+Future work can compare iterative and pipelined AES/GHASH designs for
+latency, throughput, area, and power, then test broader IV, payload, AAD,
+tag, and UART cases.

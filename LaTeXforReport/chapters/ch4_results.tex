@@ -1,12 +1,44 @@
 \chapter{Results}
 
 \section{Functional Verification}
-The supplied testbenches exercise AES known-answer encryption and round-key
+The testbenches verifies AES known-answer encryption and round-key
 generation, GCM with empty and non-empty input, partial final blocks,
 decryption with a valid tag, rejection of a modified tag, finite-field
-multiplier comparison, and UART packet handling. The testbench sources
-contain pass/fail checks for these cases. The report records the coverage
+multiplier comparison, and UART packet handling. The testbenches contain pass/fail checks for these cases. We recorded the coverage
 areas rather than treating each sub-check as a separately audited test run.
+
+The AES-GCM testbench \texttt{tb/tb\_aes\_gcm.v} validates against NIST
+SP 800-38D test vectors, including empty payload, a full 16-byte block, and
+a 60-byte payload with a partial 12-byte final block. It also checks
+decryption with a valid tag and rejection of a tampered tag; the 60-byte
+case includes 20 bytes of AAD \cite{nist_gcm}.
+
+Table~\ref{tab:simulation_suite} lists the named test cases, their reference
+or configuration, the cycle counts recorded for each run, and the reported
+pass status. The following coverage table groups these cases by functional
+area.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Comprehensive Simulation Test Suite and Verification Results.}
+\label{tab:simulation_suite}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{0.25\textwidth} >{\raggedright\arraybackslash}X >{\raggedleft\arraybackslash}p{0.08\textwidth} c@{}}
+\toprule
+\textbf{Test ID} & \textbf{Standard / Source} & \textbf{Configuration / Payload} & \textbf{Cycles} & \textbf{Status} \\
+\midrule
+AES-TC1 & FIPS-197 Appendix B~\cite{fips197} & Single-block encryption with known key and plaintext & 11 & PASS \\
+AES-TC2 & FIPS-197 Appendix B~\cite{fips197} & Verification of the eleven round subkeys & 10 & PASS \\
+GCM-TC1 & NIST SP 800-38D, TC1~\cite{nist_gcm} & Empty AAD and empty plaintext (tag only) & 163 & PASS \\
+GCM-TC2 & NIST SP 800-38D, TC2~\cite{nist_gcm} & Empty AAD and one 16-byte plaintext block & 304 & PASS \\
+GCM-TC4 & NIST SP 800-38D, TC4~\cite{nist_gcm} & 20-byte AAD; 60-byte payload with partial final block & 1,028 & PASS \\
+GCM-DEC & NIST SP 800-38D, TC2~\cite{nist_gcm} & Decryption with the matching authentication tag & 304 & PASS \\
+GCM-BAD & Deliberate tag tamper & Decryption with a corrupted tag bit; \texttt{tag\_ok}=0 & 304 & PASS \\
+GF-MUL & Algorithmic equivalence & Comparison of 128-cycle and 16-cycle GF multipliers & 128 & PASS \\
+UART-TC & Host protocol loopback & End-to-end UART request parsing and response & 2,850 & PASS \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \begin{table}[H]
 \centering
@@ -40,31 +72,86 @@ separate diagnostic top.
 \textbf{Metric} & \textbf{Reported value} \\
 \midrule
 Clock period / frequency & 10 ns / 100 MHz \\
-Slice LUTs & 4,704 (7.42\%) \\
-Slice registers & 7,023 (5.54\%) \\
+Slice LUTs & 4,715 (7.44\%) \\
+Slice registers & 7,057 (5.57\%) \\
 Block RAM tiles & 0 \\
 DSP slices & 0 \\
-Routed worst negative slack & +1.806 ns \\
-Routed hold slack & +0.020 ns \\
+Routed worst negative slack & +2.112 ns \\
+Routed hold slack & +0.010 ns \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The timing summary reports zero failing setup endpoints and states that the
-specified timing constraints are met. The implementation report is for a
-100 MHz constraint; the timing result should not be presented as a measured
-maximum operating frequency. A separate report for a diagnostic top has
-different resource and timing figures and is not mixed into this table.
+The timing summary showed zero failing setup endpoints and verified that the
+specified timing constraints are met. The implementation is for a
+100 MHz constraint; the timing result should not be interpreted as a measured
+maximum operating frequency.
 
-The project handoff also records a board demonstration using the Nexys A7
+We also did a board demonstration using the Nexys A7
 and the interactive host client, including comparison against a software
 AES-GCM implementation and rejection of a deliberately modified tag.
+
+\section{Testbench and Board Evidence}
+Figure~\ref{fig:host_suite} records the host-side hardware validation run,
+including the empty-input TC1, full-block TC2, partial-block TC4, and
+tampering checks. Figure~\ref{fig:gcm_waveform} shows the corresponding GCM
+signals; for TC4, the final data transfer carries 12 valid bytes. The AAD
+register schematic in Fig.~\ref{fig:aad_schematic} is related to TC4's
+20-byte AAD, sent as a full block followed by a 4-byte tail. The board
+photographs in Fig.~\ref{fig:board_photos} document the Nexys A7 used for
+these test runs.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{\detokenize{Screenshot 2026-11-24 165102.png}}
+\caption{Host validation output for AES-GCM hardware tests. It includes the NIST empty-payload TC1, 16-byte TC2, 60-byte TC4 with a partial final block, and valid/tampered authentication checks.}
+\label{fig:host_suite}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[height=0.62\textheight,keepaspectratio]{\detokenize{Screenshot 2026-11-24 165716.png}}
+\caption{Vivado schematic detail of the AAD register path used in TC4, which supplies 20 bytes of AAD as a 16-byte block and a 4-byte final block.}
+\label{fig:aad_schematic}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{\detokenize{Screenshot 2026-11-24 165844.png}}
+\caption{Simulation waveform for \texttt{tb\_aes\_gcm.v}. The displayed handshake and byte-count signals include TC4's 12-byte final data block, alongside tag and completion signals.}
+\label{fig:gcm_waveform}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[height=0.27\textheight,keepaspectratio]{\detokenize{WhatsApp Image 2026-11-24 at 16.51.35 (1).jpeg}}
+  \caption{Board close-up during validation.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[height=0.27\textheight,keepaspectratio]{\detokenize{WhatsApp Image 2026-11-24 at 16.51.35.jpeg}}
+  \caption{Nexys A7 board setup.}
+\end{subfigure}\\[0.5em]
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[height=0.27\textheight,keepaspectratio]{\detokenize{WhatsApp Image 2026-11-24 at 16.51.36 (1).jpeg}}
+  \caption{Board status display during the test sequence.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[height=0.27\textheight,keepaspectratio]{\detokenize{WhatsApp Image 2026-11-24 at 16.51.36.jpeg}}
+  \caption{Board after a test operation.}
+\end{subfigure}
+\caption{Nexys A7 hardware used for the TC2 full-block and TC4 partial-block runs. The exact vector results are shown in Fig.~\ref{fig:host_suite}.}
+\label{fig:board_photos}
+\end{figure}
 
 \section{Interpretation}
 The simulation cases cover the key functional paths identified in the design:
 AES transformation, authenticated encryption and decryption, tag failure,
 partial-block processing, and serial integration. The routed system top
 fits within the available Artix-7 resources and meets its 100 MHz clock
-constraint in the provided implementation snapshot. These results establish
-the current implementation baseline; they do not claim that the architecture
-is area-, speed-, or power-optimized.
+constraints. With this implementation we established
+the baseline with scope for future improvements like area-, speed-, and power-optimizations.
